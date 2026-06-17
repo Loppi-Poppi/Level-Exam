@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BRS Level Exam — Before / After</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 24px;
+    font-family: -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+    background: #14161a; color: #e8eaed;
+  }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .subtitle { color: #9aa0a6; margin-bottom: 20px; font-size: 14px; }
+  a { color: #67e8f9; }
+
+  .controls {
+    display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start;
+    margin-bottom: 20px;
+  }
+  .drop {
+    flex: 1; min-width: 260px;
+    border: 2px dashed #2a2e35; border-radius: 12px;
+    padding: 18px; text-align: center; cursor: pointer;
+    transition: border-color .15s, background .15s;
+    background: #181b21;
+  }
+  .drop:hover { border-color: #3a3f48; }
+  .drop.dragover { border-color: #67e8f9; background: #15212a; }
+  .drop.loaded { border-style: solid; border-color: #2f3b34; }
+  .drop h3 { margin: 0 0 8px; font-size: 14px; text-transform: uppercase; letter-spacing: .04em; color: #9aa0a6; }
+  .drop .hint { font-size: 12px; color: #5f6368; }
+  .drop .preview-wrap {
+    margin: 10px auto 0; max-width: 200px;
+    background:
+      linear-gradient(45deg, #2a2e35 25%, transparent 25%, transparent 75%, #2a2e35 75%) 0 0/16px 16px,
+      linear-gradient(45deg, #2a2e35 25%, #20242b 25%, #20242b 75%, #2a2e35 75%) 8px 8px/16px 16px;
+    border-radius: 8px; padding: 8px; display: none;
+  }
+  .drop .preview-wrap.show { display: block; }
+  .drop img.preview {
+    width: 100%; height: 160px; object-fit: contain;
+    image-rendering: pixelated; display: block; border-radius: 4px;
+  }
+  .drop .fname { margin-top: 6px; font-size: 11px; color: #80868b; word-break: break-all; }
+
+  .options {
+    flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 20px;
+    align-items: center; font-size: 13px; color: #9aa0a6;
+  }
+  .options label { display: inline-flex; align-items: center; gap: 6px; }
+  .options input[type=number] { width: 60px; }
+  .btn {
+    background: #67e8f9; color: #06222a; border: none; border-radius: 8px;
+    padding: 9px 18px; font-weight: 700; cursor: pointer; font-size: 14px;
+  }
+  .btn:disabled { background: #2a2e35; color: #5f6368; cursor: not-allowed; }
+  .btn.secondary { background: #2a2e35; color: #e8eaed; }
+  details.palette { flex-basis: 100%; }
+  details.palette summary { cursor: pointer; color: #9aa0a6; font-size: 13px; }
+  details.palette textarea {
+    width: 100%; min-height: 120px; margin-top: 8px; background: #0f1115;
+    color: #e8eaed; border: 1px solid #2a2e35; border-radius: 8px; padding: 10px;
+    font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px;
+  }
+  .palette-info { font-size: 12px; color: #5f6368; margin-top: 4px; }
+
+  table { border-collapse: collapse; width: 100%; }
+  th, td { border-bottom: 1px solid #2a2e35; padding: 14px 12px; vertical-align: top; }
+  thead th {
+    text-align: left; font-size: 13px; text-transform: uppercase;
+    letter-spacing: .04em; color: #9aa0a6; background: #1c1f26;
+  }
+  tbody tr:hover { background: #1a1d23; }
+  tr.off-palette-row { background: rgba(239, 83, 80, 0.14); }
+  tr.off-palette-row:hover { background: rgba(239, 83, 80, 0.22); }
+  tr.off-palette-row td { border-bottom-color: rgba(239, 83, 80, 0.4); }
+  tr.off-palette-row .idx-col { box-shadow: inset 4px 0 0 #ef5350; }
+  .idx-col { font-weight: 700; font-size: 15px; color: #c7c9cc; white-space: nowrap; width: 50px; }
+  .img-col { width: 30%; text-align: center; }
+  .img-wrap {
+    background:
+      linear-gradient(45deg, #2a2e35 25%, transparent 25%, transparent 75%, #2a2e35 75%) 0 0/16px 16px,
+      linear-gradient(45deg, #2a2e35 25%, #20242b 25%, #20242b 75%, #2a2e35 75%) 8px 8px/16px 16px;
+    display: inline-block; padding: 8px; border-radius: 8px;
+  }
+  .img-wrap img {
+    width: 220px; height: 220px; object-fit: contain;
+    image-rendering: pixelated; display: block; border-radius: 4px;
+  }
+  .fname { margin-top: 6px; font-size: 11px; color: #80868b; word-break: break-all; }
+  .dims { font-size: 11px; color: #5f6368; }
+  .metrics { margin-top: 6px; display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; }
+  .metric { font-size: 13px; }
+  .metric .label { color: #9aa0a6; }
+  .diff-block { margin-bottom: 12px; }
+  .diff-title { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: #9aa0a6; }
+  .diff-val { font-size: 20px; font-weight: 700; }
+  .diff-val .sub { font-size: 12px; font-weight: 500; color: #9aa0a6; margin-left: 6px; }
+  .ok { color: #66bb6a; }
+  .warn { color: #ffca28; }
+  .bad { color: #ef5350; }
+  .neutral { color: #9aa0a6; }
+  .palette-badge {
+    margin-top: 6px; font-size: 12px; font-weight: 600;
+    display: inline-block; padding: 3px 8px; border-radius: 6px;
+  }
+  .palette-badge.ok { background: rgba(102, 187, 106, 0.15); color: #66bb6a; }
+  .palette-badge.bad { background: rgba(239, 83, 80, 0.18); color: #ef5350; }
+  .swatches { margin-top: 5px; display: flex; gap: 3px; justify-content: center; flex-wrap: wrap; }
+  .swatch { width: 14px; height: 14px; border-radius: 3px; border: 1px solid rgba(255,255,255,.25); display: inline-block; }
+  .empty { color: #5f6368; font-style: italic; padding: 30px 0; text-align: center; }
+  .results-head { display: flex; justify-content: space-between; align-items: center; margin: 24px 0 4px; }
+  .results-head h2 { font-size: 16px; margin: 0; }
+</style>
+</head>
+<body>
+  <h1>BRS Level Exam — Before / After</h1>
+  <div class="subtitle">
+    Upload an <b>original</b> (before) and a <b>reworked</b> (after) image to get a comparison row:
+    opaque pixels, color count, the difference, and palette conformance. Everything runs in your browser.
+  </div>
+
+  <div class="controls">
+    <div class="drop" id="dropOriginal" data-side="original">
+      <h3>Original (before)</h3>
+      <div class="hint">Click or drop a PNG here</div>
+      <div class="preview-wrap"><img class="preview" alt=""><div class="fname"></div></div>
+      <input type="file" accept="image/*" hidden>
+    </div>
+    <div class="drop" id="dropReworked" data-side="reworked">
+      <h3>Reworked (after)</h3>
+      <div class="hint">Click or drop a PNG here</div>
+      <div class="preview-wrap"><img class="preview" alt=""><div class="fname"></div></div>
+      <input type="file" accept="image/*" hidden>
+    </div>
+
+    <div class="options">
+      <label>Alpha threshold &gt;
+        <input type="number" id="alphaThreshold" value="0" min="0" max="254">
+      </label>
+      <label><input type="checkbox" id="paletteCheck" checked> Palette check</label>
+      <button class="btn" id="compareBtn" disabled>Compare</button>
+      <button class="btn secondary" id="clearBtn">Clear results</button>
+    </div>
+
+    <details class="palette">
+      <summary>Palette (one #RRGGBB per line) — used for the conformance check</summary>
+      <textarea id="paletteText" spellcheck="false"></textarea>
+      <div class="palette-info" id="paletteInfo"></div>
+    </details>
+  </div>
+
+  <div class="results-head"><h2>Results</h2></div>
+  <table>
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>Original</th>
+        <th>Reworked</th>
+        <th>Difference (reworked vs original)</th>
+      </tr>
+    </thead>
+    <tbody id="resultsBody">
+      <tr><td colspan="4" class="empty">No comparisons yet. Upload two images and press Compare.</td></tr>
+    </tbody>
+  </table>
+
+<script>
+const DEFAULT_PALETTE = [
+  "#818190","#F3F3F3","#474747","#EC4899","#B81659","#FFACD7","#C354D4","#86198F",
+  "#F0ABFC","#8B5CF6","#5B21B6","#C4B5FD","#478BFB","#1D42BC","#A7D0FD","#2CA1D5",
+  "#075985","#A3DAF7","#29B4C9","#155E75","#67E8F9","#19B97F","#065F46","#A7F3D0",
+  "#78C00B","#3F6212","#D9F99D","#BB910C","#7E4A0F","#FDE047","#F97316","#9A3412",
+  "#FFC181","#EF4444","#991B1B","#FFB2B2","#FFF1AA","#FDA547"
+];
+
+const state = { original: null, reworked: null, count: 0 };
+
+// ---- palette helpers ----
+function parsePalette(text) {
+  const set = new Set();
+  for (let line of text.split(/\r?\n/)) {
+    line = line.trim();
+    const m = line.match(/^#?([0-9a-fA-F]{6})$/);
+    if (m) {
+      const hex = m[1].toUpperCase();
+      const r = parseInt(hex.slice(0, 2), 16);
+      const g = parseInt(hex.slice(2, 4), 16);
+      const b = parseInt(hex.slice(4, 6), 16);
+      set.add((r << 16) | (g << 8) | b);
+    }
+  }
+  return set;
+}
+function keyToHex(key) {
+  return "#" + key.toString(16).padStart(6, "0").toUpperCase();
+}
+
+const paletteText = document.getElementById("paletteText");
+const paletteInfo = document.getElementById("paletteInfo");
+paletteText.value = DEFAULT_PALETTE.join("\n");
+function refreshPaletteInfo() {
+  paletteInfo.textContent = parsePalette(paletteText.value).size + " colors loaded";
+}
+paletteText.addEventListener("input", refreshPaletteInfo);
+refreshPaletteInfo();
+
+// ---- image analysis (mirrors exam.py) ----
+function analyze(image, alphaThreshold, palette) {
+  const canvas = document.createElement("canvas");
+  canvas.width = image.naturalWidth;
+  canvas.height = image.naturalHeight;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  ctx.drawImage(image, 0, 0);
+  const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+
+  const distinct = new Set();
+  const offColors = new Set();
+  let opaque = 0;
+  let offPixels = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    const a = data[i + 3];
+    if (a > alphaThreshold) {
+      opaque++;
+      const key = (data[i] << 16) | (data[i + 1] << 8) | data[i + 2];
+      distinct.add(key);
+      if (palette && !palette.has(key)) {
+        offPixels++;
+        offColors.add(key);
+      }
+    }
+  }
+  return {
+    width: canvas.width,
+    height: canvas.height,
+    opaquePixels: opaque,
+    colorCount: distinct.size,
+    offPalettePixels: offPixels,
+    offPaletteColors: [...offColors].map(keyToHex).sort(),
+  };
+}
+
+// ---- diff + formatting (mirrors exam.py) ----
+function pctDiff(orig, rew) {
+  if (orig === 0) return null;
+  return (rew - orig) / orig * 100;
+}
+function fmtPct(v) {
+  if (v === null) return "n/a";
+  return (v > 0 ? "+" : "") + v.toFixed(1) + "%";
+}
+function fmtIntDiff(v) {
+  if (v === null) return "n/a";
+  return (v > 0 ? "+" : "") + v;
+}
+function pxDiffClass(pct) {
+  if (pct === null) return "neutral";
+  const m = Math.abs(pct);
+  if (m < 5) return "ok";
+  if (m <= 10) return "warn";
+  return "bad";
+}
+function colorDiffClass(delta) {
+  if (delta === null) return "neutral";
+  return Math.abs(delta) < 3 ? "ok" : "warn";
+}
+
+function paletteBadge(stats, enabled) {
+  if (!enabled) return "";
+  if (stats.offPalettePixels === 0) return '<div class="palette-badge ok">palette OK</div>';
+  const shown = stats.offPaletteColors.slice(0, 24);
+  const swatches = shown.map(h =>
+    `<span class="swatch" style="background:${h}" title="${h}"></span>`).join("");
+  const more = stats.offPaletteColors.length > 24 ? ` +${stats.offPaletteColors.length - 24}` : "";
+  const plural = stats.offPaletteColors.length !== 1 ? "s" : "";
+  return `<div class="palette-badge bad">off-palette: ${stats.offPalettePixels.toLocaleString()} px, ` +
+         `${stats.offPaletteColors.length} color${plural}${more}` +
+         `<div class="swatches">${swatches}</div></div>`;
+}
+
+function cellHtml(stats, src, name, enabled) {
+  return `<div class="img-wrap"><img src="${src}" alt="${name}"></div>` +
+    `<div class="fname">${name}</div>` +
+    `<div class="dims">${stats.width}&times;${stats.height}</div>` +
+    `<div class="metrics">` +
+      `<span class="metric"><span class="label">opaque px:</span> <b>${stats.opaquePixels.toLocaleString()}</b></span>` +
+      `<span class="metric"><span class="label">colors:</span> <b>${stats.colorCount.toLocaleString()}</b></span>` +
+    `</div>` +
+    paletteBadge(stats, enabled);
+}
+
+// ---- file loading ----
+function loadImageFile(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => resolve({ img, dataURL: reader.result, name: file.name });
+      img.onerror = reject;
+      img.src = reader.result;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+function setupDrop(zone) {
+  const side = zone.dataset.side;
+  const input = zone.querySelector("input[type=file]");
+  const previewWrap = zone.querySelector(".preview-wrap");
+  const previewImg = zone.querySelector("img.preview");
+  const fname = zone.querySelector(".fname");
+
+  async function handle(file) {
+    if (!file || !file.type.startsWith("image/")) return;
+    const loaded = await loadImageFile(file);
+    state[side] = loaded;
+    previewImg.src = loaded.dataURL;
+    fname.textContent = loaded.name;
+    previewWrap.classList.add("show");
+    zone.classList.add("loaded");
+    updateCompareBtn();
+  }
+
+  zone.addEventListener("click", () => input.click());
+  input.addEventListener("change", () => handle(input.files[0]));
+  zone.addEventListener("dragover", e => { e.preventDefault(); zone.classList.add("dragover"); });
+  zone.addEventListener("dragleave", () => zone.classList.remove("dragover"));
+  zone.addEventListener("drop", e => {
+    e.preventDefault();
+    zone.classList.remove("dragover");
+    if (e.dataTransfer.files.length) handle(e.dataTransfer.files[0]);
+  });
+}
+document.querySelectorAll(".drop").forEach(setupDrop);
+
+const compareBtn = document.getElementById("compareBtn");
+const clearBtn = document.getElementById("clearBtn");
+const resultsBody = document.getElementById("resultsBody");
+
+function updateCompareBtn() {
+  compareBtn.disabled = !(state.original && state.reworked);
+}
+
+compareBtn.addEventListener("click", () => {
+  const alphaThreshold = parseInt(document.getElementById("alphaThreshold").value, 10) || 0;
+  const enabled = document.getElementById("paletteCheck").checked;
+  const palette = enabled ? parsePalette(paletteText.value) : null;
+
+  const orig = state.original, rew = state.reworked;
+  const oStats = analyze(orig.img, alphaThreshold, palette);
+  const rStats = analyze(rew.img, alphaThreshold, palette);
+
+  const pxPct = pctDiff(oStats.opaquePixels, rStats.opaquePixels);
+  const colorDelta = rStats.colorCount - oStats.colorCount;
+  const colorPct = pctDiff(oStats.colorCount, rStats.colorCount);
+
+  const rowOff = enabled && (oStats.offPalettePixels > 0 || rStats.offPalettePixels > 0);
+
+  const diffCell =
+    `<div class="diff-block"><div class="diff-title">opaque px</div>` +
+    `<div class="diff-val ${pxDiffClass(pxPct)}">${fmtPct(pxPct)}</div></div>` +
+    `<div class="diff-block"><div class="diff-title">colors</div>` +
+    `<div class="diff-val ${colorDiffClass(colorDelta)}">${fmtIntDiff(colorDelta)}` +
+    `<span class="sub">(${fmtPct(colorPct)})</span></div></div>`;
+
+  if (state.count === 0) resultsBody.innerHTML = "";
+  state.count++;
+
+  const tr = document.createElement("tr");
+  if (rowOff) tr.className = "off-palette-row";
+  tr.innerHTML =
+    `<td class="idx-col">${state.count}</td>` +
+    `<td class="img-col">${cellHtml(oStats, orig.dataURL, orig.name, enabled)}</td>` +
+    `<td class="img-col">${cellHtml(rStats, rew.dataURL, rew.name, enabled)}</td>` +
+    `<td class="diff-col">${diffCell}</td>`;
+  resultsBody.prepend(tr);
+});
+
+clearBtn.addEventListener("click", () => {
+  state.count = 0;
+  resultsBody.innerHTML =
+    '<tr><td colspan="4" class="empty">No comparisons yet. Upload two images and press Compare.</td></tr>';
+});
+</script>
+</body>
+</html>
