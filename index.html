@@ -33,18 +33,36 @@
   .drop h3 { margin: 0 0 8px; font-size: 14px; text-transform: uppercase; letter-spacing: .04em; color: #9aa0a6; }
   .drop .hint { font-size: 12px; color: #5f6368; }
   .drop .preview-wrap {
-    margin: 10px auto 0; max-width: 200px;
-    background:
-      linear-gradient(45deg, #2a2e35 25%, transparent 25%, transparent 75%, #2a2e35 75%) 0 0/16px 16px,
-      linear-gradient(45deg, #2a2e35 25%, #20242b 25%, #20242b 75%, #2a2e35 75%) 8px 8px/16px 16px;
+    margin: 10px auto 0; max-width: 240px;
     border-radius: 8px; padding: 8px; display: none;
+    background: #10131a; border: 1px solid #23272f;
   }
   .drop .preview-wrap.show { display: block; }
-  .drop img.preview {
-    width: 100%; height: 160px; object-fit: contain;
-    image-rendering: pixelated; display: block; border-radius: 4px;
+  .drop .thumbs {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;
+  }
+  .drop .thumbs img {
+    width: 100%; aspect-ratio: 1 / 1; object-fit: contain;
+    image-rendering: pixelated; display: block; border-radius: 3px;
+    background:
+      linear-gradient(45deg, #2a2e35 25%, transparent 25%, transparent 75%, #2a2e35 75%) 0 0/10px 10px,
+      linear-gradient(45deg, #2a2e35 25%, #20242b 25%, #20242b 75%, #2a2e35 75%) 5px 5px/10px 10px;
+  }
+  .drop .thumbs .more {
+    display: flex; align-items: center; justify-content: center;
+    aspect-ratio: 1 / 1; border-radius: 3px; background: #20242b;
+    font-size: 12px; color: #9aa0a6;
+  }
+  .drop .fcount { margin-top: 8px; font-size: 12px; color: #80868b; }
+  .drop .clear-zone {
+    margin-top: 8px; background: none; border: none; color: #ef5350;
+    font-size: 11px; cursor: pointer; text-decoration: underline; padding: 0;
   }
   .drop .fname { margin-top: 6px; font-size: 11px; color: #80868b; word-break: break-all; }
+  .options select {
+    background: #0f1115; color: #e8eaed; border: 1px solid #2a2e35;
+    border-radius: 6px; padding: 4px 6px; font-size: 13px;
+  }
 
   .options {
     flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 20px;
@@ -111,6 +129,7 @@
   .palette-badge.bad { background: rgba(239, 83, 80, 0.18); color: #ef5350; }
   .swatches { margin-top: 5px; display: flex; gap: 3px; justify-content: center; flex-wrap: wrap; }
   .swatch { width: 14px; height: 14px; border-radius: 3px; border: 1px solid rgba(255,255,255,.25); display: inline-block; }
+  .missing { color: #ef5350; font-style: italic; padding: 40px 0; }
   .empty { color: #5f6368; font-style: italic; padding: 30px 0; text-align: center; }
   .results-head { display: flex; justify-content: space-between; align-items: center; margin: 24px 0 4px; }
   .results-head h2 { font-size: 16px; margin: 0; }
@@ -119,25 +138,41 @@
 <body>
   <h1>BRS Level Exam — Before / After</h1>
   <div class="subtitle">
-    Upload an <b>original</b> (before) and a <b>reworked</b> (after) image to get a comparison row:
-    opaque pixels, color count, the difference, and palette conformance. Everything runs in your browser.
+    Upload one or more <b>original</b> (before) and <b>reworked</b> (after) images to get comparison rows:
+    opaque pixels, color count, the difference, and palette conformance. Multiple images are paired
+    automatically. Everything runs in your browser.
   </div>
 
   <div class="controls">
     <div class="drop" id="dropOriginal" data-side="original">
       <h3>Original (before)</h3>
-      <div class="hint">Click or drop a PNG here</div>
-      <div class="preview-wrap"><img class="preview" alt=""><div class="fname"></div></div>
-      <input type="file" accept="image/*" hidden>
+      <div class="hint">Click or drop one or more PNGs here</div>
+      <div class="preview-wrap">
+        <div class="thumbs"></div>
+        <div class="fcount"></div>
+        <button type="button" class="clear-zone">clear</button>
+      </div>
+      <input type="file" accept="image/*" multiple hidden>
     </div>
     <div class="drop" id="dropReworked" data-side="reworked">
       <h3>Reworked (after)</h3>
-      <div class="hint">Click or drop a PNG here</div>
-      <div class="preview-wrap"><img class="preview" alt=""><div class="fname"></div></div>
-      <input type="file" accept="image/*" hidden>
+      <div class="hint">Click or drop one or more PNGs here</div>
+      <div class="preview-wrap">
+        <div class="thumbs"></div>
+        <div class="fcount"></div>
+        <button type="button" class="clear-zone">clear</button>
+      </div>
+      <input type="file" accept="image/*" multiple hidden>
     </div>
 
     <div class="options">
+      <label>Pairing
+        <select id="pairMode">
+          <option value="level">By leading number (level #)</option>
+          <option value="name">By file name</option>
+          <option value="order">By order (sorted)</option>
+        </select>
+      </label>
       <label>Alpha threshold &gt;
         <input type="number" id="alphaThreshold" value="0" min="0" max="254">
       </label>
@@ -164,7 +199,7 @@
       </tr>
     </thead>
     <tbody id="resultsBody">
-      <tr><td colspan="4" class="empty">No comparisons yet. Upload two images and press Compare.</td></tr>
+      <tr><td colspan="4" class="empty">No comparisons yet. Upload images and press Compare.</td></tr>
     </tbody>
   </table>
 
@@ -177,7 +212,18 @@ const DEFAULT_PALETTE = [
   "#FFC181","#EF4444","#991B1B","#FFB2B2","#FFF1AA","#FDA547"
 ];
 
-const state = { original: null, reworked: null, count: 0 };
+const state = { original: [], reworked: [], count: 0 };
+
+// The leading number in the file name is the actual in-game level number and is
+// what originals and reworked files are matched by (mirrors exam.py LEVEL_RE).
+const LEVEL_RE = /^(\d+)/;
+function extractLevelId(name) {
+  const m = name.match(LEVEL_RE);
+  return m ? m[1] : null;
+}
+function stripExt(name) {
+  return name.replace(/\.[^.]+$/, "");
+}
 
 // ---- palette helpers ----
 function parsePalette(text) {
@@ -281,7 +327,8 @@ function paletteBadge(stats, enabled) {
          `<div class="swatches">${swatches}</div></div>`;
 }
 
-function cellHtml(stats, src, name, enabled) {
+function cellHtml(stats, src, name, enabled, missingLabel) {
+  if (!stats) return `<div class="missing">${missingLabel}</div>`;
   return `<div class="img-wrap"><img src="${src}" alt="${name}"></div>` +
     `<div class="fname">${name}</div>` +
     `<div class="dims">${stats.width}&times;${stats.height}</div>` +
@@ -307,32 +354,63 @@ function loadImageFile(file) {
   });
 }
 
+const THUMB_LIMIT = 8;
+
 function setupDrop(zone) {
   const side = zone.dataset.side;
   const input = zone.querySelector("input[type=file]");
   const previewWrap = zone.querySelector(".preview-wrap");
-  const previewImg = zone.querySelector("img.preview");
-  const fname = zone.querySelector(".fname");
+  const thumbs = zone.querySelector(".thumbs");
+  const fcount = zone.querySelector(".fcount");
+  const clearZone = zone.querySelector(".clear-zone");
 
-  async function handle(file) {
-    if (!file || !file.type.startsWith("image/")) return;
-    const loaded = await loadImageFile(file);
-    state[side] = loaded;
-    previewImg.src = loaded.dataURL;
-    fname.textContent = loaded.name;
+  function render() {
+    const list = state[side];
+    if (!list.length) {
+      previewWrap.classList.remove("show");
+      zone.classList.remove("loaded");
+      thumbs.innerHTML = "";
+      fcount.textContent = "";
+      updateCompareBtn();
+      return;
+    }
+    const shown = list.slice(0, THUMB_LIMIT);
+    let html = shown.map(l => `<img src="${l.dataURL}" alt="${l.name}" title="${l.name}">`).join("");
+    if (list.length > THUMB_LIMIT) {
+      html += `<div class="more">+${list.length - THUMB_LIMIT}</div>`;
+    }
+    thumbs.innerHTML = html;
+    fcount.textContent = list.length === 1 ? list[0].name : `${list.length} images`;
     previewWrap.classList.add("show");
     zone.classList.add("loaded");
     updateCompareBtn();
   }
 
-  zone.addEventListener("click", () => input.click());
-  input.addEventListener("change", () => handle(input.files[0]));
+  async function handle(fileList) {
+    const files = [...fileList].filter(f => f && f.type.startsWith("image/"));
+    if (!files.length) return;
+    const loaded = await Promise.all(files.map(loadImageFile));
+    state[side] = loaded;
+    render();
+  }
+
+  zone.addEventListener("click", e => {
+    if (e.target === clearZone) return;
+    input.click();
+  });
+  input.addEventListener("change", () => handle(input.files));
+  clearZone.addEventListener("click", e => {
+    e.stopPropagation();
+    state[side] = [];
+    input.value = "";
+    render();
+  });
   zone.addEventListener("dragover", e => { e.preventDefault(); zone.classList.add("dragover"); });
   zone.addEventListener("dragleave", () => zone.classList.remove("dragover"));
   zone.addEventListener("drop", e => {
     e.preventDefault();
     zone.classList.remove("dragover");
-    if (e.dataTransfer.files.length) handle(e.dataTransfer.files[0]);
+    if (e.dataTransfer.files.length) handle(e.dataTransfer.files);
   });
 }
 document.querySelectorAll(".drop").forEach(setupDrop);
@@ -342,42 +420,106 @@ const clearBtn = document.getElementById("clearBtn");
 const resultsBody = document.getElementById("resultsBody");
 
 function updateCompareBtn() {
-  compareBtn.disabled = !(state.original && state.reworked);
+  compareBtn.disabled = !(state.original.length && state.reworked.length);
+}
+
+// Build ordered [{ label, original, reworked }] pairs from the two file lists,
+// using the selected pairing strategy. `label` is what shows in the # column.
+function buildPairs(originals, reworked, mode) {
+  const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true });
+  const origs = [...originals].sort(byName);
+  const rews = [...reworked].sort(byName);
+
+  if (mode === "order") {
+    const n = Math.max(origs.length, rews.length);
+    const pairs = [];
+    for (let i = 0; i < n; i++) {
+      pairs.push({ label: String(i + 1), original: origs[i] || null, reworked: rews[i] || null });
+    }
+    return pairs;
+  }
+
+  // key-based matching (level number or file name); first file per key wins.
+  const keyOf = mode === "name" ? (l => stripExt(l.name)) : (l => extractLevelId(l.name));
+  const origIndex = new Map();
+  const rewIndex = new Map();
+  const orphanO = [], orphanR = [];
+  for (const l of origs) {
+    const k = keyOf(l);
+    if (k === null) orphanO.push(l);
+    else if (!origIndex.has(k)) origIndex.set(k, l);
+  }
+  for (const l of rews) {
+    const k = keyOf(l);
+    if (k === null) orphanR.push(l);
+    else if (!rewIndex.has(k)) rewIndex.set(k, l);
+  }
+
+  const keys = new Set([...origIndex.keys(), ...rewIndex.keys()]);
+  const numeric = mode === "level";
+  const sortedKeys = [...keys].sort((a, b) =>
+    numeric ? (parseInt(a, 10) - parseInt(b, 10)) : a.localeCompare(b, undefined, { numeric: true }));
+
+  const pairs = sortedKeys.map(k => ({
+    label: numeric ? `#${k}` : k,
+    original: origIndex.get(k) || null,
+    reworked: rewIndex.get(k) || null,
+  }));
+
+  // Files with no matchable key fall back to positional pairing amongst themselves.
+  const n = Math.max(orphanO.length, orphanR.length);
+  for (let i = 0; i < n; i++) {
+    pairs.push({ label: "?", original: orphanO[i] || null, reworked: orphanR[i] || null });
+  }
+  return pairs;
 }
 
 compareBtn.addEventListener("click", () => {
   const alphaThreshold = parseInt(document.getElementById("alphaThreshold").value, 10) || 0;
   const enabled = document.getElementById("paletteCheck").checked;
   const palette = enabled ? parsePalette(paletteText.value) : null;
+  const mode = document.getElementById("pairMode").value;
 
-  const orig = state.original, rew = state.reworked;
-  const oStats = analyze(orig.img, alphaThreshold, palette);
-  const rStats = analyze(rew.img, alphaThreshold, palette);
-
-  const pxPct = pctDiff(oStats.opaquePixels, rStats.opaquePixels);
-  const colorDelta = rStats.colorCount - oStats.colorCount;
-  const colorPct = pctDiff(oStats.colorCount, rStats.colorCount);
-
-  const rowOff = enabled && (oStats.offPalettePixels > 0 || rStats.offPalettePixels > 0);
-
-  const diffCell =
-    `<div class="diff-block"><div class="diff-title">opaque px</div>` +
-    `<div class="diff-val ${pxDiffClass(pxPct)}">${fmtPct(pxPct)}</div></div>` +
-    `<div class="diff-block"><div class="diff-title">colors</div>` +
-    `<div class="diff-val ${colorDiffClass(colorDelta)}">${fmtIntDiff(colorDelta)}` +
-    `<span class="sub">(${fmtPct(colorPct)})</span></div></div>`;
+  const pairs = buildPairs(state.original, state.reworked, mode);
+  if (!pairs.length) return;
 
   if (state.count === 0) resultsBody.innerHTML = "";
-  state.count++;
 
-  const tr = document.createElement("tr");
-  if (rowOff) tr.className = "off-palette-row";
-  tr.innerHTML =
-    `<td class="idx-col">${state.count}</td>` +
-    `<td class="img-col">${cellHtml(oStats, orig.dataURL, orig.name, enabled)}</td>` +
-    `<td class="img-col">${cellHtml(rStats, rew.dataURL, rew.name, enabled)}</td>` +
-    `<td class="diff-col">${diffCell}</td>`;
-  resultsBody.prepend(tr);
+  const frag = document.createDocumentFragment();
+  for (const pair of pairs) {
+    const orig = pair.original, rew = pair.reworked;
+    const oStats = orig ? analyze(orig.img, alphaThreshold, palette) : null;
+    const rStats = rew ? analyze(rew.img, alphaThreshold, palette) : null;
+
+    let pxPct = null, colorDelta = null, colorPct = null;
+    if (oStats && rStats) {
+      pxPct = pctDiff(oStats.opaquePixels, rStats.opaquePixels);
+      colorDelta = rStats.colorCount - oStats.colorCount;
+      colorPct = pctDiff(oStats.colorCount, rStats.colorCount);
+    }
+
+    const rowOff = enabled &&
+      ((oStats && oStats.offPalettePixels > 0) || (rStats && rStats.offPalettePixels > 0));
+
+    const diffCell =
+      `<div class="diff-block"><div class="diff-title">opaque px</div>` +
+      `<div class="diff-val ${pxDiffClass(pxPct)}">${fmtPct(pxPct)}</div></div>` +
+      `<div class="diff-block"><div class="diff-title">colors</div>` +
+      `<div class="diff-val ${colorDiffClass(colorDelta)}">${fmtIntDiff(colorDelta)}` +
+      `<span class="sub">(${fmtPct(colorPct)})</span></div></div>`;
+
+    state.count++;
+
+    const tr = document.createElement("tr");
+    if (rowOff) tr.className = "off-palette-row";
+    tr.innerHTML =
+      `<td class="idx-col">${pair.label}</td>` +
+      `<td class="img-col">${cellHtml(oStats, orig && orig.dataURL, orig && orig.name, enabled, "original missing")}</td>` +
+      `<td class="img-col">${cellHtml(rStats, rew && rew.dataURL, rew && rew.name, enabled, "reworked missing")}</td>` +
+      `<td class="diff-col">${diffCell}</td>`;
+    frag.appendChild(tr);
+  }
+  resultsBody.prepend(frag);
 });
 
 clearBtn.addEventListener("click", () => {
