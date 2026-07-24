@@ -439,10 +439,12 @@ function buildPairs(originals, reworked, mode) {
     return pairs;
   }
 
-  // key-based matching (level number or file name); first file per key wins.
+  // key-based matching (level number or file name). A single original can be
+  // matched against many reworked files sharing the same key: the first
+  // original per key wins, but every reworked with that key gets its own row.
   const keyOf = mode === "name" ? (l => stripExt(l.name)) : (l => extractLevelId(l.name));
-  const origIndex = new Map();
-  const rewIndex = new Map();
+  const origIndex = new Map();   // key -> first original
+  const rewGroups = new Map();   // key -> [reworked, ...]
   const orphanO = [], orphanR = [];
   for (const l of origs) {
     const k = keyOf(l);
@@ -452,19 +454,29 @@ function buildPairs(originals, reworked, mode) {
   for (const l of rews) {
     const k = keyOf(l);
     if (k === null) orphanR.push(l);
-    else if (!rewIndex.has(k)) rewIndex.set(k, l);
+    else if (rewGroups.has(k)) rewGroups.get(k).push(l);
+    else rewGroups.set(k, [l]);
   }
 
-  const keys = new Set([...origIndex.keys(), ...rewIndex.keys()]);
+  const keys = new Set([...origIndex.keys(), ...rewGroups.keys()]);
   const numeric = mode === "level";
   const sortedKeys = [...keys].sort((a, b) =>
     numeric ? (parseInt(a, 10) - parseInt(b, 10)) : a.localeCompare(b, undefined, { numeric: true }));
 
-  const pairs = sortedKeys.map(k => ({
-    label: numeric ? `#${k}` : k,
-    original: origIndex.get(k) || null,
-    reworked: rewIndex.get(k) || null,
-  }));
+  const pairs = [];
+  for (const k of sortedKeys) {
+    const baseLabel = numeric ? `#${k}` : k;
+    const orig = origIndex.get(k) || null;
+    const group = rewGroups.get(k) || [];
+    if (!group.length) {
+      pairs.push({ label: baseLabel, original: orig, reworked: null });
+      continue;
+    }
+    group.forEach((rew, i) => {
+      const label = group.length > 1 ? `${baseLabel} (${i + 1}/${group.length})` : baseLabel;
+      pairs.push({ label, original: orig, reworked: rew });
+    });
+  }
 
   // Files with no matchable key fall back to positional pairing amongst themselves.
   const n = Math.max(orphanO.length, orphanR.length);
@@ -485,11 +497,20 @@ compareBtn.addEventListener("click", () => {
 
   if (state.count === 0) resultsBody.innerHTML = "";
 
+  // Cache analysis per loaded image so an original shared by several reworked
+  // files (one-to-many) is only analyzed once for this run.
+  const statsCache = new Map();
+  const statsFor = loaded => {
+    if (!loaded) return null;
+    if (!statsCache.has(loaded)) statsCache.set(loaded, analyze(loaded.img, alphaThreshold, palette));
+    return statsCache.get(loaded);
+  };
+
   const frag = document.createDocumentFragment();
   for (const pair of pairs) {
     const orig = pair.original, rew = pair.reworked;
-    const oStats = orig ? analyze(orig.img, alphaThreshold, palette) : null;
-    const rStats = rew ? analyze(rew.img, alphaThreshold, palette) : null;
+    const oStats = statsFor(orig);
+    const rStats = statsFor(rew);
 
     let pxPct = null, colorDelta = null, colorPct = null;
     if (oStats && rStats) {
